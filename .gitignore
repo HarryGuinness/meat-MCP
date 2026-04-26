@@ -33,6 +33,9 @@ htmlcov/
 *.swo
 .DS_Store
 
+# Harness-managed worktrees (subagent isolation)
+.claude/
+
 # Project state
 *.db
 *.db-shm
