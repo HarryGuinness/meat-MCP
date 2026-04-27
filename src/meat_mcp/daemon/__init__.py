@@ -63,6 +63,15 @@ from meat_mcp.daemon.service import (
     ProbeUnknownError,
     WriteDisabledError,
 )
+from meat_mcp.daemon.socket_server import (
+    SOCKET_PROTOCOL_VERSION,
+    DaemonAlreadyRunningError,
+    PeerUidRejectedError,
+    SocketServer,
+    SocketServerError,
+    default_pid_path,
+    default_socket_path,
+)
 
 __all__ = [
     "ACTIVE_STATES",
@@ -72,6 +81,7 @@ __all__ = [
     "HOT_RELOADABLE_FIELDS",
     "PROBE_STATUS_CHAR_UUID",
     "RESTART_ONLY_FIELDS",
+    "SOCKET_PROTOCOL_VERSION",
     "UART_REQUEST_CHAR_UUID",
     "UART_RESPONSE_CHAR_UUID",
     "VENDOR_ID_COMBUSTION",
@@ -79,10 +89,12 @@ __all__ = [
     "CookSegmenter",
     "CookSegmenterDecision",
     "Daemon",
+    "DaemonAlreadyRunningError",
     "DaemonConfig",
     "DaemonError",
     "EventDispatcher",
     "NullDispatcher",
+    "PeerUidRejectedError",
     "ProbeDisconnectedError",
     "ProbeDiscovery",
     "ProbeSnapshot",
@@ -90,6 +102,10 @@ __all__ = [
     "ProbeUnknownError",
     "SampleEnvelope",
     "SamplePipeline",
+    "SocketServer",
+    "SocketServerError",
     "SupervisorState",
     "WriteDisabledError",
+    "default_pid_path",
+    "default_socket_path",
 ]
