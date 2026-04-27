@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.meatmcp.daemon</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>$PROGRAM</string>
+        <string>daemon</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <$RUN_AT_LOAD/>
+
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+
+    <key>WorkingDirectory</key>
+    <string>$DATA_DIR</string>
+
+    <key>StandardOutPath</key>
+    <string>$LOG_DIR/meat-mcp.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>$LOG_DIR/meat-mcp.err.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>$PATH</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+    </dict>
+
+    <key>ProcessType</key>
+    <string>Background</string>
+</dict>
+</plist>

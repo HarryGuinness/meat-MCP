@@ -1,0 +1,15 @@
+[Unit]
+Description=meat-mcp Combustion thermometer daemon
+After=bluetooth.service network.target
+Wants=bluetooth.service
+
+[Service]
+Type=simple
+ExecStart=$PROGRAM daemon
+WorkingDirectory=%h/.local/share/meat-mcp
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

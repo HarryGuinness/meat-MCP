@@ -34,16 +34,17 @@ def test_version_flag_prints_version() -> None:
     assert __version__ in result.output
 
 
-def test_subcommands_exit_with_not_yet_implemented() -> None:
-    # Each placeholder subcommand should exit non-zero with a clear message
-    # so a user trying them in this build sees what's going on rather than
-    # silent success.
-    for argv in (["daemon"], ["setup"], ["mcp"], ["diagnose"], ["rotate-ntfy-topic"]):
+def test_subcommands_are_registered() -> None:
+    # Now that U7a has implemented every subcommand, smoke-check that
+    # ``--help`` resolves for each one (i.e. the registration path works
+    # and no top-level import is broken).
+    for argv in (
+        ["daemon", "--help"],
+        ["setup", "--help"],
+        ["mcp", "--help"],
+        ["diagnose", "--help"],
+        ["rotate-ntfy-topic", "--help"],
+        ["reset-cook", "--help"],
+    ):
         result = runner.invoke(app, argv)
-        assert result.exit_code == 2, (argv, result.output)
-        assert "not yet implemented" in result.output
-
-    reset = runner.invoke(app, ["reset-cook", "ABCD"])
-    assert reset.exit_code == 2
-    assert "not yet implemented" in reset.output
-    assert "ABCD" in reset.output
+        assert result.exit_code == 0, (argv, result.output)
