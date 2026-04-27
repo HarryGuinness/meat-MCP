@@ -251,11 +251,12 @@ cook-segmentation state machine, and the v0.2 read-path policy:
 
 ## Contributing
 
-This is a greenfield project; the planning record lives in
-[`docs/plans/`](docs/plans/). Bug reports should include the daemon log, the
-MCP log, and the `request_id` for the failing call (it appears in both
-streams). Hardware-dependent tests are gated behind a `hardware` pytest marker
-and skipped in CI.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for dev setup, the fixture-capture
+sanitization regime, the notification-adapter skeleton, and the PyPI Trusted
+Publishing release flow. Bug reports should include the daemon log, the MCP
+log, and the `request_id` for the failing call (it appears in both streams).
+Hardware-dependent tests are gated behind a `hardware` pytest marker and
+skipped in CI.
 
 ## License
 

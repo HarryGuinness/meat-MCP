@@ -46,3 +46,7 @@ htmlcov/
 # Captured BLE fixtures with real serials — never committed
 tests/fixtures/raw/
 *.raw.bin
+
+# Local development process artifacts (kept off GitHub)
+docs/brainstorms/
+docs/plans/

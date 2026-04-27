@@ -1,9 +1,8 @@
 # Architecture
 
 This document explains the structural decisions a contributor or curious user
-needs to know before reading the code. It is intentionally short — the
-authoritative record is the planning document at
-[`docs/plans/2026-04-26-001-feat-meat-mcp-v01-monitor-plan.md`](plans/2026-04-26-001-feat-meat-mcp-v01-monitor-plan.md).
+needs to know before reading the code. It is intentionally short — the source
+itself is the canonical reference.
 
 ## Two-process topology
 

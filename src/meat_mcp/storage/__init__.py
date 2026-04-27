@@ -10,8 +10,8 @@ Public surface:
 - :data:`SCHEMA_VERSION` — the latest schema version this build understands.
 
 Schema choices, PRAGMA settings, multi-event commit semantics, and retention
-behavior are documented in
-``docs/plans/2026-04-26-001-feat-meat-mcp-v01-monitor-plan.md`` (U3).
+behavior are documented in :doc:`/docs/architecture` and inline above each
+load-bearing rule in this package.
 """
 
 from meat_mcp.storage.repository import (
