@@ -554,17 +554,24 @@ async def test_cross_uid_connection_rejected(repo: Repository) -> None:
     )
     await server.start()
     try:
-        # New connection — server should peek and close immediately.
+        # New connection — server should peek the peer UID and close
+        # immediately. The contract is "no response, connection rejected"
+        # — how that surfaces is platform-specific:
+        #   - macOS / BSD: reading yields EOF (b"") cleanly.
+        #   - Linux: reading raises ConnectionResetError when there's any
+        #     in-flight pending data; cleanly closed sockets yield EOF.
+        # We accept either as "rejected". We also avoid sending a request
+        # before reading: on Linux that turns the close into ECONNRESET
+        # against a kernel that's already processed the server's FIN.
         reader, writer = await asyncio.open_unix_connection(str(sp))
         try:
-            # Write a benign request; server has already closed but the
-            # write may succeed before the FIN arrives.
-            writer.write(b'{"id": 1, "op": "list_probes"}\n')
-            with contextlib.suppress(Exception):
-                await writer.drain()
-            # Reading should yield EOF (empty bytes).
-            line = await asyncio.wait_for(reader.readline(), timeout=2.0)
-            assert line == b""
+            try:
+                line = await asyncio.wait_for(reader.readline(), timeout=2.0)
+                assert line == b"", f"expected EOF, got {line!r}"
+            except ConnectionResetError:
+                # Linux surfaces the server-side close as ECONNRESET; the
+                # connection is rejected exactly as intended.
+                pass
         finally:
             writer.close()
             with contextlib.suppress(Exception):
