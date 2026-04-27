@@ -1,0 +1,107 @@
+# Post-release install smoke check
+# --------------------------------
+# Runs after a tag push, alongside (NOT depended on by) release.yml. We
+# keep them separate so a smoke failure on a single matrix cell doesn't
+# block the publish job retry, and so the install check exercises the
+# real PyPI/TestPyPI surface (not just the build artifact).
+#
+# rc-tag install command spelled out
+# ----------------------------------
+# TestPyPI does NOT host meat-mcp's runtime deps (`bleak`,
+# `aiosqlite`, `mcp`, `bleak-retry-connector`, etc.). Without an
+# `--extra-index-url=https://pypi.org/simple/` fall-back, pipx will
+# fail to resolve dependencies and the failure looks like a build
+# problem when it's actually an indexing one. The PEP 440 note: a tag
+# `v0.1.0-rc1` is published with the filename `0.1.0rc1`, so the
+# install pin matches that form.
+
+name: smoke-install
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  smoke:
+    name: ${{ matrix.os }} / py${{ matrix.python-version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        python-version: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: install pipx
+        run: |
+          python -m pip install --upgrade pip pipx
+          python -m pipx ensurepath
+
+      - name: derive version from tag
+        id: ver
+        shell: bash
+        run: |
+          # Strip leading `v`. PEP 440 normalises `0.1.0-rc1` -> `0.1.0rc1`
+          # in the wheel filename, so do the same to the install pin.
+          raw="${GITHUB_REF_NAME#v}"
+          normalized="${raw//-rc/rc}"
+          echo "version=$normalized" >> "$GITHUB_OUTPUT"
+
+      - name: pipx install (rc -> TestPyPI w/ extra-index-url)
+        if: contains(github.ref, '-rc')
+        shell: bash
+        run: |
+          # See header comment for why --extra-index-url is required.
+          pipx install \
+            --pip-args="--index-url=https://test.pypi.org/simple/ --extra-index-url=https://pypi.org/simple/" \
+            "meat-mcp==${{ steps.ver.outputs.version }}"
+
+      - name: pipx install (final -> PyPI)
+        if: ${{ !contains(github.ref, '-rc') }}
+        shell: bash
+        run: |
+          pipx install "meat-mcp==${{ steps.ver.outputs.version }}"
+
+      - name: meat-mcp --version + --help
+        run: |
+          meat-mcp --version
+          meat-mcp --help
+
+      - name: meat-mcp setup --no-scan
+        shell: bash
+        run: |
+          # `setup` writes config.toml + secrets.toml under --config-dir
+          # so we point it at a fresh tmpdir and assert the files landed.
+          tmpdir="$(mktemp -d)"
+          meat-mcp setup --no-scan --no-install-supervisor --config-dir "$tmpdir"
+          test -f "$tmpdir/config.toml"
+          test -f "$tmpdir/secrets.toml"
+          echo "SMOKE_CFG_DIR=$tmpdir" >> "$GITHUB_ENV"
+
+      - name: daemon + diagnose roundtrip (Linux only)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # macOS LaunchAgent + Bluetooth permission flow can't run on a
+          # CI runner; smoke the daemon roundtrip on Linux only.
+          tmpdir="$SMOKE_CFG_DIR"
+          sock="$tmpdir/daemon.sock"
+          meat-mcp daemon \
+            --config "$tmpdir/config.toml" \
+            --secrets "$tmpdir/secrets.toml" \
+            --socket "$sock" &
+          daemon_pid=$!
+          # Give the daemon a moment to bind the socket.
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            [ -S "$sock" ] && break
+            sleep 0.5
+          done
+          meat-mcp diagnose --socket "$sock"
+          kill "$daemon_pid" || true
+          wait "$daemon_pid" 2>/dev/null || true

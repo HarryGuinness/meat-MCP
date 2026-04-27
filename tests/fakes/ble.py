@@ -1,4 +1,4 @@
-"""Minimal BLE fakes for U4's tests.
+"""BLE fakes for unit + integration tests.
 
 This file provides:
 
@@ -6,22 +6,27 @@ This file provides:
   registered ``detection_callback`` synchronously with synthesized
   ``(BLEDevice, AdvertisementData)`` tuples.
 - :class:`MockBleakClient` — implements the subset of the bleak client
-  surface U4 exercises: ``__aenter__`` / ``__aexit__`` / ``connect`` /
-  ``disconnect`` / ``is_connected`` / ``start_notify`` /
+  surface the daemon exercises: ``__aenter__`` / ``__aexit__`` /
+  ``connect`` / ``disconnect`` / ``is_connected`` / ``start_notify`` /
   ``write_gatt_char`` / ``unsubscribe``. The client carries a list of
   pre-built Probe Status notification payloads and emits them on demand.
+- :func:`replay_cook` — convenience helper to drive a sequence of
+  pre-built Probe Status frames through a :class:`MockBleakClient`.
+- :func:`expect_writes` — assertion helper that compares the order of
+  UART opcodes captured by :attr:`MockBleakClient.uart_writes` against
+  an expected sequence.
 
-Scope is deliberately tight; U8 will generalize this into a reusable
-harness with named-cook fixtures, magic-header fixture loading, and a
-faithful Combustion mock that loops through full session traces. For U4
-we only need enough to drive the supervisor + segmenter + pipeline through
-their state machines.
+The "name + magic header" fixture-loader concerns live in
+``tests/fakes/cooks.py`` so this module stays focused on the bleak
+surface. Existing U4/U6/U7a test imports (``MockBleakScanner``,
+``MockBleakClient``, ``fake_establish_connection``,
+``make_advertisement_data``, ``make_ble_device``) are preserved.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -228,10 +233,51 @@ async def fake_establish_connection(
     return client
 
 
+async def replay_cook(
+    client: MockBleakClient,
+    frames: Iterable[bytes],
+    *,
+    interval_s: float = 0.0,
+) -> None:
+    """Drive a sequence of pre-built Probe Status frames through ``client``.
+
+    Each frame is delivered via :meth:`MockBleakClient.emit_status`. When
+    ``interval_s`` is positive, ``asyncio.sleep`` runs between frames so
+    integration tests can observe time-windowed behaviour (rate limits,
+    sample-pipeline backpressure) without hand-rolled delays. The default
+    ``interval_s=0.0`` skips the sleep entirely so unit tests stay fast.
+
+    Pairs naturally with ``tests/fakes/cooks.load_cook_frames(name)``,
+    which decodes a length-prefixed multi-frame fixture file into a list
+    of ready-to-emit payload bytes.
+    """
+    for index, frame in enumerate(frames):
+        if interval_s > 0 and index > 0:
+            await asyncio.sleep(interval_s)
+        await client.emit_status(frame)
+
+
+def expect_writes(client: MockBleakClient, opcodes: Iterable[int]) -> None:
+    """Assert the captured UART writes' opcodes match ``opcodes`` in order.
+
+    Each entry in :attr:`MockBleakClient.uart_writes` is a 6-byte header
+    + payload frame (per :func:`meat_mcp.ble.encode_frame`); the opcode
+    sits at byte index 4. Raises :class:`AssertionError` with a
+    descriptive diff on mismatch so test failures point at the offending
+    opcode index rather than a raw bytes-vs-bytes blob.
+    """
+    expected = list(opcodes)
+    actual = [bytes(write)[4] if len(write) > 4 else -1 for write in client.uart_writes]
+    if actual != expected:
+        raise AssertionError(f"UART opcode order mismatch: expected={expected!r} actual={actual!r}")
+
+
 __all__ = [
     "MockBleakClient",
     "MockBleakScanner",
+    "expect_writes",
     "fake_establish_connection",
     "make_advertisement_data",
     "make_ble_device",
+    "replay_cook",
 ]

@@ -1,0 +1,75 @@
+# Trusted Publishing first-time setup
+# ------------------------------------
+# This workflow uses PyPI's OIDC trusted-publishing flow — there is NO
+# API token to manage. The first-time setup (pending publishers on PyPI
+# and TestPyPI, GitHub Environments, manual-approval gating) is
+# documented in CONTRIBUTING.md under "PyPI Trusted Publishing — first-
+# time setup checklist". Read that BEFORE cutting the first tag.
+#
+# PEP 440 normalisation note
+# --------------------------
+# A tag of the form `v0.1.0-rc1` produces a wheel filename containing
+# `0.1.0rc1` (the dash is dropped). When verifying the rc, install with
+# `meat-mcp==0.1.0rc1`, NOT `0.1.0-rc1`.
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    name: build sdist + wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+      - name: install build
+        run: python -m pip install --upgrade pip build
+      - name: build
+        run: python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: publish to PyPI (final tags only)
+    needs: build
+    if: ${{ !contains(github.ref, '-rc') }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    # id-token at JOB level only — narrowest possible blast radius for OIDC.
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: upload to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-test:
+    name: publish to TestPyPI (rc tags only)
+    needs: build
+    if: ${{ contains(github.ref, '-rc') }}
+    runs-on: ubuntu-latest
+    environment: testpypi
+    # id-token at JOB level only.
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: upload to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
